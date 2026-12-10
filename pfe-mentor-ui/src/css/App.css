@@ -1,0 +1,12 @@
+.mentor-layout header { display: flex; justify-content: space-between; align-items: center; padding: 0 24px; background: #fff; border-bottom: 1px solid #e2e8f0; }
+.mentor-layout nav { display: flex; gap: 16px; align-items: center; }
+.mentor-layout nav a { color: #2563eb; text-decoration: none; }
+.mentor-layout .user { color: #64748b; font-size: .9rem; }
+.mentor-layout main { max-width: 800px; margin: 24px auto; padding: 0 16px; }
+.row { display: flex; gap: 8px; }
+.row input { flex: 1; }
+.answer, .context li { background: #fff; padding: 16px; border-radius: 8px; margin-top: 16px; }
+.context ul { list-style: none; padding: 0; }
+.context li button { margin-left: 12px; background: #dc2626; padding: 4px 10px; }
+.sources ul { margin: 4px 0 16px; }
+.login { display: flex; flex-direction: column; gap: 12px; width: 280px; margin: 120px auto; }

@@ -1,0 +1,44 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_DB: ${DB_NAME:-pfe_mentor}
+      POSTGRES_USER: ${DB_USER:-mzaari}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-mzaari}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./pfe-mentor
+    depends_on:
+      db:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # accès à Ollama installé sur la machine
+    environment:
+      SERVER_PORT: 8080
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${DB_NAME:-pfe_mentor}
+      SPRING_DATASOURCE_USERNAME: ${DB_USER:-mzaari}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-mzaari}
+      SPRING_AI_OLLAMA_BASE_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      INDEXING_FOLDER: /data/rapports
+      APP_SECURITY_ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin}
+      APP_SECURITY_USER_PASSWORD: ${USER_PASSWORD:-etudiant}
+    volumes:
+      - reports:/data/rapports
+
+  frontend:
+    build: ./pfe-mentor-ui
+    depends_on:
+      - backend
+    ports:
+      - "${FRONT_PORT:-3000}:80"
+
+volumes:
+  pgdata:
+  reports:
