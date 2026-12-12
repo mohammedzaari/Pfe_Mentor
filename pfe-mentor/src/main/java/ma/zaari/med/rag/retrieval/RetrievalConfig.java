@@ -3,12 +3,13 @@ package ma.zaari.med.rag.retrieval;
 import org.springframework.ai.rag.retrieval.search.DocumentRetriever;
 import org.springframework.ai.rag.retrieval.search.VectorStoreDocumentRetriever;
 import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Étape RETRIEVAL : la question est vectorisée (bge-m3) puis comparée aux chunks du VectorStore.
+ * Étape RETRIEVAL : la question est vectorisée (gemini-embedding) puis comparée aux chunks du VectorStore.
  * Point d'extension : une autre stratégie (hybride, re-ranking, filtre par filière...)
  * = un autre bean DocumentRetriever.
  */
@@ -23,6 +24,7 @@ public class RetrievalConfig {
                 .vectorStore(vectorStore)
                 .topK(topK)
                 .similarityThreshold(minScore)
+                .filterExpression(new FilterExpressionBuilder().eq("status", "ACTIVE").build())
                 .build();
     }
 }

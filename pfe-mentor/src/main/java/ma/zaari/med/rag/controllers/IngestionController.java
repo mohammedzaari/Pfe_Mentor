@@ -1,68 +1,20 @@
 package ma.zaari.med.rag.controllers;
-
-
-import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.core.io.ByteArrayResource;
-import org.springframework.core.io.Resource;
-import org.springframework.http.MediaType;
-import org.springframework.util.StringUtils;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
-
-import ma.zaari.med.rag.services.IngestionService;
-import ma.zaari.med.rag.services.ReportStorageService;
-
-@RestController
-@RequestMapping("api/ingest")
+import java.io.IOException; import java.util.*;
+import org.springframework.core.io.ByteArrayResource; import org.springframework.core.io.Resource; import org.springframework.http.*; import org.springframework.security.core.Authentication; import org.springframework.util.StringUtils; import org.springframework.web.bind.annotation.*; import org.springframework.web.multipart.MultipartFile; import org.springframework.web.server.ResponseStatusException;
+import ma.zaari.med.rag.entities.DocumentMetadata; import ma.zaari.med.rag.repositories.DocumentMetadataRepository; import ma.zaari.med.rag.services.*;
+@RestController @RequestMapping("/api/ingest")
 public class IngestionController {
-
-	
-    private IngestionService ingestionService;
-    private ReportStorageService storage;
-
-	public IngestionController(IngestionService ingestionService, ReportStorageService storage) {
-		this.ingestionService = ingestionService;
-		this.storage = storage;
-	}
-	   
-	   
-
-    @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public List<IngestionService.Result> ingest(@RequestParam("files") List<MultipartFile> files)
-            throws IOException {
-        List<IngestionService.Result> results = new ArrayList<>();
-        for (MultipartFile file : files) {
-            Resource resource = toResource(file);
-            results.add(ingestionService.ingest(resource));
-            storage.store(resource.getFilename(), file.getBytes());   // copie conservée pour le téléchargement
-        }
-        return results;
-    }
-
-    @DeleteMapping
-    public void remove(@RequestParam("source") String source) {
-        ingestionService.remove(source);
-        storage.delete(source);
-    }
-
-    private static Resource toResource(MultipartFile file) throws IOException {
-        String name = Objects.requireNonNullElse(
-                StringUtils.getFilename(file.getOriginalFilename()), "inconnu");
-        return new ByteArrayResource(file.getBytes()) {
-            @Override
-            public String getFilename() {
-                return name;
-            }
-        };
-    }
+ private final IngestionService ingestion; private final ReportStorageService storage; private final DocumentMetadataRepository documents;
+ public IngestionController(IngestionService i,ReportStorageService s,DocumentMetadataRepository d){ingestion=i;storage=s;documents=d;}
+ @PostMapping(consumes=MediaType.MULTIPART_FORM_DATA_VALUE) public List<IngestionService.Result> ingest(@RequestParam("files") List<MultipartFile> files,Authentication auth)throws IOException{
+  List<IngestionService.Result> results=new ArrayList<>();
+  for(MultipartFile file:files){String original=StringUtils.cleanPath(Objects.requireNonNullElse(file.getOriginalFilename(),"rapport.pdf"));if(!original.toLowerCase(Locale.ROOT).endsWith(".pdf"))throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE,"Seuls les PDF sont acceptés");if(file.isEmpty())continue;
+   String safe=original.replaceAll("[^\\p{L}\\p{N}._-]","_");if(documents.findByFilename(safe).isPresent())safe=UUID.randomUUID()+"-"+safe;final String storedName=safe;
+   Resource resource=new ByteArrayResource(file.getBytes()){@Override public String getFilename(){return storedName;}};
+   storage.store(storedName,file.getBytes());
+   try{IngestionService.Result r=ingestion.ingest(resource);documents.save(new DocumentMetadata(storedName,original,file.getSize(),auth.getName()));results.add(new IngestionService.Result(original,r.chunks()));}
+   catch(RuntimeException ex){ingestion.remove(storedName);storage.delete(storedName);throw ex;}
+  } return results;
+ }
+ @DeleteMapping public void remove(@RequestParam("source") String source){DocumentMetadata d=documents.findByFilename(source).orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND,"Rapport introuvable"));ingestion.remove(source);storage.delete(source);documents.delete(d);}
 }
-

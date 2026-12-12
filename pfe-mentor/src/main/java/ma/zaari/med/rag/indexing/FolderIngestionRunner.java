@@ -17,7 +17,7 @@ import ma.zaari.med.rag.services.IngestionService;
 
 
 @Component
-@ConditionalOnProperty("indexing.folder")
+@ConditionalOnProperty(value="indexing.startup-scan", havingValue="true")
 public class FolderIngestionRunner implements ApplicationRunner {
 
     //private static final Logger log = LoggerFactory.getLogger(FolderIngestionRunner.class);

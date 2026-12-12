@@ -6,7 +6,8 @@ export function login(username, password) {
   return fetch('/api/auth/me', {
     headers: { Authorization: 'Basic ' + token },
   }).then(r => {
-    if (!r.ok) throw new Error('Identifiants incorrects')
+    if (r.status === 401) throw new Error('Identifiants incorrects')
+    if (!r.ok) throw new Error('Serveur indisponible (' + r.status + ')')
     return r.json()
   }).then(me => {
     let user = { username: me.username, role: me.role, token }

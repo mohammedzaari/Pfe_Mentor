@@ -1,45 +1,16 @@
 package ma.zaari.med.rag.controllers;
-
-import java.nio.charset.StandardCharsets;
-import java.util.List;
-
-import org.springframework.core.io.Resource;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-
-import ma.zaari.med.rag.services.ReportStorageService;
-
-/** Liste des rapports du contexte et téléchargement (tout utilisateur connecté). */
-@RestController
-@RequestMapping("api")
+import java.nio.charset.StandardCharsets; import java.util.*;
+import org.springframework.core.io.Resource; import org.springframework.http.*; import org.springframework.web.bind.annotation.*;
+import ma.zaari.med.rag.entities.DocumentMetadata; import ma.zaari.med.rag.repositories.DocumentMetadataRepository; import ma.zaari.med.rag.services.*;
+@RestController @RequestMapping("/api/reports")
 public class ReportController {
-
-    private final ReportStorageService storage;
-
-    public ReportController(ReportStorageService storage) {
-        this.storage = storage;
-    }
-
-    @GetMapping("sources")
-    public List<String> sources() {
-        return storage.list();
-    }
-
-    @GetMapping("reports/{name:.+}")
-    public ResponseEntity<Resource> download(@PathVariable String name) {
-        Resource file = storage.load(name);
-        MediaType type = name.toLowerCase().endsWith(".pdf")
-                ? MediaType.APPLICATION_PDF : MediaType.APPLICATION_OCTET_STREAM;
-        return ResponseEntity.ok()
-                .contentType(type)
-                .header(HttpHeaders.CONTENT_DISPOSITION,
-                        ContentDisposition.attachment().filename(name, StandardCharsets.UTF_8).build().toString())
-                .body(file);
-    }
+ public record ReportView(String filename,String originalName,long sizeBytes,String status,String uploadedBy,java.time.Instant createdAt,java.time.Instant archivedAt){}
+ private final ReportStorageService storage; private final DocumentMetadataRepository documents; private final IngestionService ingestion;
+ public ReportController(ReportStorageService s,DocumentMetadataRepository d,IngestionService i){storage=s;documents=d;ingestion=i;}
+ @GetMapping public List<ReportView> list(@RequestParam(required=false) String status){String st=status==null?"ACTIVE":status.toUpperCase();if(!st.equals("ACTIVE")&&!st.equals("ARCHIVED"))throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST,"Statut invalide");return documents.findByStatusOrderByCreatedAtDesc(st).stream().map(this::view).toList();}
+ @GetMapping("/{name:.+}/download") public ResponseEntity<Resource> download(@PathVariable String name){DocumentMetadata d=documents.findByFilename(name).orElseThrow(()->new org.springframework.web.server.ResponseStatusException(HttpStatus.NOT_FOUND));Resource f=storage.load(name);return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).header(HttpHeaders.CONTENT_DISPOSITION,ContentDisposition.attachment().filename(d.getOriginalName(),StandardCharsets.UTF_8).build().toString()).body(f);}
+ @PostMapping("/{name:.+}/archive") @ResponseStatus(HttpStatus.NO_CONTENT) public void archive(@PathVariable String name){DocumentMetadata d=documents.findByFilename(name).orElseThrow(()->new org.springframework.web.server.ResponseStatusException(HttpStatus.NOT_FOUND));if(d.getStatus().equals("ARCHIVED"))return;ingestion.remove(name);d.archive();documents.save(d);}
+ @PostMapping("/{name:.+}/restore") @ResponseStatus(HttpStatus.NO_CONTENT) public void restore(@PathVariable String name){DocumentMetadata d=documents.findByFilename(name).orElseThrow(()->new org.springframework.web.server.ResponseStatusException(HttpStatus.NOT_FOUND));if(d.getStatus().equals("ACTIVE"))return;var file=storage.load(name);var result=ingestion.ingest(file);d.restore();documents.save(d);}
+ @DeleteMapping("/{name:.+}") @ResponseStatus(HttpStatus.NO_CONTENT) public void delete(@PathVariable String name){DocumentMetadata d=documents.findByFilename(name).orElseThrow(()->new org.springframework.web.server.ResponseStatusException(HttpStatus.NOT_FOUND));ingestion.remove(name);storage.delete(name);documents.delete(d);}
+ private ReportView view(DocumentMetadata d){return new ReportView(d.getFilename(),d.getOriginalName(),d.getSizeBytes(),d.getStatus(),d.getUploadedBy(),d.getCreatedAt(),d.getArchivedAt());}
 }

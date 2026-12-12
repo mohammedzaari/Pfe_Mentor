@@ -1,33 +1,11 @@
 import { authHeaders } from './auth.service'
+import { checkResponse } from './http'
 
-// GET /api/sources  ->  ['rapport1.pdf', ...]
-export function listSources() {
-  return fetch('/api/sources', { headers: authHeaders() }).then(r => {
-    if (!r.ok) throw new Error('Liste impossible (' + r.status + ')')
-    return r.json()
-  })
-}
-
-// POST /api/ingest (multipart, champ "files")  ->  [{ source, chunks }]
+// POST /api/ingest : multipart avec un ou plusieurs PDF dans le champ files.
 export function ingestFiles(files) {
-  let form = new FormData()
-  files.forEach(f => form.append('files', f))
-  return fetch('/api/ingest', {
-    method: 'POST',
-    headers: authHeaders(),
-    body: form,
-  }).then(r => {
-    if (!r.ok) throw new Error('Indexation impossible (' + r.status + ')')
-    return r.json()
-  })
-}
-
-// DELETE /api/ingest?source=nom.pdf
-export function removeSource(source) {
-  return fetch('/api/ingest?source=' + encodeURIComponent(source), {
-    method: 'DELETE',
-    headers: authHeaders(),
-  }).then(r => {
-    if (!r.ok) throw new Error('Suppression impossible (' + r.status + ')')
-  })
+  const form = new FormData()
+  files.forEach(file => form.append('files', file))
+  return fetch('/api/ingest', { method: 'POST', headers: authHeaders(), body: form })
+    .then(response => checkResponse(response, 'Indexation impossible'))
+    .then(response => response.json())
 }

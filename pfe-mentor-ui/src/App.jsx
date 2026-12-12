@@ -2,8 +2,8 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import './css/App.css'
 import Login from './components/Login'
 import MentorLayout from './MentorLayout'
-import Chat from './components/Chat'
-import ContextManager from './components/ContextManager'
+import Home from './components/Home'
+import Archives from './components/Archives'
 
 export default function App() {
   return (
@@ -12,8 +12,8 @@ export default function App() {
         <Route path='/' element={<Navigate to='/mentor' replace />} />
         <Route path='/login' element={<Login />} />
         <Route path='/mentor' element={<MentorLayout />}>
-          <Route index element={<Chat />} />
-          <Route path='context' element={<ContextManager />} />
+          <Route index element={<Home />} />
+          <Route path='archives' element={<Archives />} />
         </Route>
       </Routes>
     </BrowserRouter>

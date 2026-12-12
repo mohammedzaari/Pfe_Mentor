@@ -1,41 +1,13 @@
-import { useState } from 'react'
-import { askQuestion } from '../services/chat.service'
+import {useEffect,useState} from 'react'
+import {askQuestion} from '../services/chat.service'
+import {listConversations,createConversation,getMessages,renameConversation,deleteConversation} from '../services/conversations.service'
 import SourceList from './SourceList'
-
-export default function Chat() {
-  let [question, setQuestion] = useState('')
-  let [result, setResult] = useState(null)   // { question, answer, sources }
-  let [loading, setLoading] = useState(false)
-  let [error, setError] = useState('')
-
-  function handleSearch() {
-    if (!question.trim()) return
-    setLoading(true)
-    setError('')
-    askQuestion(question)
-      .then(data => setResult({ question, ...data }))
-      .catch(err => setError(err.message))
-      .finally(() => setLoading(false))
-  }
-
-  return (
-    <div className='chat'>
-      <h2>Rechercher dans le contexte</h2>
-      <div className='row'>
-        <input value={question} placeholder='Posez votre question...'
-          onChange={e => setQuestion(e.target.value)}
-          onKeyDown={e => e.key === 'Enter' && handleSearch()} />
-        <button onClick={handleSearch} disabled={loading}>
-          {loading ? 'Recherche...' : 'Rechercher'}
-        </button>
-      </div>
-      {error && <p className='error'>{error}</p>}
-      {result && (
-        <div className='answer'>
-          <p>{result.answer}</p>
-          <SourceList sources={result.sources} onError={setError} />
-        </div>
-      )}
-    </div>
-  )
+export default function Chat(){const [question,setQuestion]=useState(''),[messages,setMessages]=useState([]),[conversations,setConversations]=useState([]),[active,setActive]=useState(null),[loading,setLoading]=useState(false),[error,setError]=useState('')
+ const refresh=()=>listConversations().then(setConversations).catch(e=>setError(e.message));useEffect(()=>{refresh()},[])
+ const open=async id=>{setActive(id);setError('');try{setMessages(await getMessages(id))}catch(e){setError(e.message)}}
+ const fresh=async()=>{try{const c=await createConversation();await refresh();setActive(c.id);setMessages([])}catch(e){setError(e.message)}}
+ const send=async()=>{if(!question.trim()||loading)return;setLoading(true);setError('');const q=question;setQuestion('');try{const result=await askQuestion(q,active);setActive(result.conversationId);setMessages(old=>[...old,{role:'USER',content:q},{role:'ASSISTANT',content:result.answer,sourcesJson:JSON.stringify(result.sources)}]);await refresh()}catch(e){setError(e.message);setQuestion(q)}finally{setLoading(false)}}
+ const rename=async c=>{const title=prompt('Nouveau titre',c.title);if(title?.trim()){await renameConversation(c.id,title);refresh()}}
+ const remove=async id=>{if(confirm('Supprimer cette conversation ?')){await deleteConversation(id);if(active===id){setActive(null);setMessages([])}refresh()}}
+ return <div className="chat-workspace"><aside className="conversation-sidebar"><button onClick={fresh}>+ Nouvelle discussion</button><h3>Historique</h3>{conversations.map(c=><div className={'conversation-item '+(active===c.id?'selected':'')} key={c.id}><button className="conversation-title" onClick={()=>open(c.id)}>{c.title}</button><button title="Renommer" onClick={()=>rename(c)}>✎</button><button title="Supprimer" onClick={()=>remove(c.id)}>×</button></div>)}</aside><section className="chat"><h2>Assistant PFE Mentor</h2><div className="message-list">{messages.map((m,i)=><article className={'message '+m.role.toLowerCase()} key={m.id||i}><strong>{m.role==='USER'?'Vous':'Mentor'}</strong><p>{m.content}</p>{m.role==='ASSISTANT'&&<SourceList sources={(()=>{try{return JSON.parse(m.sourcesJson||'[]')}catch{return []}})()} onError={setError}/>}</article>)}</div>{error&&<p className="error">{error}</p>}<div className="row"><textarea value={question} placeholder="Posez votre question sur les rapports PFE…" onChange={e=>setQuestion(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}}}/><button onClick={send} disabled={loading||!question.trim()}>{loading?'Réponse…':'Envoyer'}</button></div></section></div>
 }

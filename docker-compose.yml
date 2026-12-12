@@ -4,7 +4,7 @@ services:
     environment:
       POSTGRES_DB: ${DB_NAME:-pfe_mentor}
       POSTGRES_USER: ${DB_USER:-mzaari}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-mzaari}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-change-this-db-password}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -18,17 +18,22 @@ services:
     depends_on:
       db:
         condition: service_healthy
-    extra_hosts:
-      - "host.docker.internal:host-gateway"   # accès à Ollama installé sur la machine
     environment:
       SERVER_PORT: 8080
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${DB_NAME:-pfe_mentor}
       SPRING_DATASOURCE_USERNAME: ${DB_USER:-mzaari}
-      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-mzaari}
-      SPRING_AI_OLLAMA_BASE_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-change-this-db-password}
+      GEMINI_API_KEY: "${GEMINI_API_KEY:?Définir GEMINI_API_KEY dans .env (clé gratuite sur https://aistudio.google.com/apikey)}"
       INDEXING_FOLDER: /data/rapports
-      APP_SECURITY_ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin}
-      APP_SECURITY_USER_PASSWORD: ${USER_PASSWORD:-etudiant}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-change-me-admin}
+      USER_USERNAME: ${USER_USERNAME:-etudiant}
+      USER_PASSWORD: ${USER_PASSWORD:-change-me-student}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-gemini-embedding-001}
+      CHAT_MODEL: ${CHAT_MODEL:-gemini-3.1-flash-lite}
+      EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-1024}
+      RETRIEVAL_TOP_K: ${RETRIEVAL_TOP_K:-5}
+      RETRIEVAL_MIN_SCORE: ${RETRIEVAL_MIN_SCORE:-0.5}
     volumes:
       - reports:/data/rapports
 

@@ -1,68 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Navigate } from 'react-router-dom'
-import { getCurrentUser } from '../services/auth.service'
-import { ingestFiles, listSources, removeSource } from '../services/ingestion.service'
-
-export default function ContextManager() {
-  let [files, setFiles] = useState([])
-  let [indexed, setIndexed] = useState([])   // noms des rapports du contexte
-  let [loading, setLoading] = useState(false)
-  let [error, setError] = useState('')
-  let user = getCurrentUser()
-
-  function refresh() {
-    listSources()
-      .then(data => setIndexed(data))
-      .catch(err => setError(err.message))
-  }
-
-  useEffect(() => {
-    listSources()
-      .then(data => setIndexed(data))
-      .catch(err => setError(err.message))
-  }, [])
-
-  // Réservé au rôle admin
-  if (user?.role !== 'admin') return <Navigate to='/mentor' replace />
-
-  function handleUpload() {
-    if (files.length === 0) return
-    setLoading(true)
-    setError('')
-    ingestFiles(files)
-      .then(() => {
-        setFiles([])
-        refresh()
-      })
-      .catch(err => setError(err.message))
-      .finally(() => setLoading(false))
-  }
-
-  function handleRemove(source) {
-    removeSource(source)
-      .then(() => refresh())
-      .catch(err => setError(err.message))
-  }
-
-  let list = indexed.map(name => (
-    <li key={name}>
-      {name}
-      <button onClick={() => handleRemove(name)}>Supprimer</button>
-    </li>
-  ))
-
-  return (
-    <div className='context'>
-      <h2>Ajouter du contexte</h2>
-      <div className='row'>
-        <input type='file' multiple accept='.pdf'
-          onChange={e => setFiles(Array.from(e.target.files))} />
-        <button onClick={handleUpload} disabled={loading || files.length === 0}>
-          {loading ? 'Indexation...' : 'Indexer'}
-        </button>
-      </div>
-      {error && <p className='error'>{error}</p>}
-      <ul>{list}</ul>
-    </div>
-  )
+import { ingestFiles } from '../services/ingestion.service'
+import { listReports, downloadReport, archiveReport } from '../services/report.service'
+export default function ContextManager(){
+ const [files,setFiles]=useState([]),[reports,setReports]=useState([]),[loading,setLoading]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('')
+ const refresh=()=>listReports('ACTIVE').then(setReports).catch(e=>setError(e.message))
+ useEffect(()=>{refresh()},[])
+ const choose=list=>{const all=Array.from(list);const pdf=all.filter(f=>f.name.toLowerCase().endsWith('.pdf'));setFiles(pdf);setError(pdf.length!==all.length?'Seuls les fichiers PDF sont acceptés':'')}
+ const upload=()=>{if(!files.length)return;setLoading(true);setError('');ingestFiles(files).then(r=>{setMessage('Indexation terminée : '+r.map(x=>`${x.source} (${x.chunks} chunks)`).join(', '));setFiles([]);refresh()}).catch(e=>setError(e.message)).finally(()=>setLoading(false))}
+ const archive=name=>archiveReport(name).then(refresh).catch(e=>setError(e.message))
+ return <section className="context"><h2>Gestion des rapports actifs</h2><input type="file" multiple accept="application/pdf,.pdf" onChange={e=>choose(e.target.files)}/><p>{files.map(f=>f.name).join(' · ')}</p><button disabled={!files.length||loading} onClick={upload}>{loading?'Indexation en cours…':`Indexer ${files.length} fichier(s)`}</button>{error&&<p className="error">{error}</p>}{message&&<p className="success">{message}</p>}<h3>Rapports utilisés par le RAG ({reports.length})</h3><ul className="files">{reports.map(r=><li key={r.filename}><span>{r.originalName}</span><span className="actions"><button onClick={()=>downloadReport(r.filename,r.originalName)}>Télécharger</button><button onClick={()=>archive(r.filename)}>Archiver</button></span></li>)}</ul></section>
 }

@@ -19,10 +19,15 @@ public class ChatServiceDefault implements ChatService {
         this.chatClient = chatClient;
     }
 
+    @Override public Answer ask(String question) { return ask(question, List.of()); }
+
     @Override
     @SuppressWarnings("unchecked")
-    public Answer ask(String question) {
-        ChatClientResponse response = chatClient.prompt().user(question).call().chatClientResponse();
+    public Answer ask(String question, List<String> history) {
+        String conversationContext = history == null || history.isEmpty() ? "" :
+                "Historique récent de la conversation (à utiliser seulement pour comprendre les références) :\n" + String.join("\n", history) + "\n\n";
+        String systemPrompt = "Tu es un mentor qui aide les étudiants dans leur PFE. Réponds en français, de façon claire et concise.\n" + conversationContext;
+        ChatClientResponse response = chatClient.prompt().system(systemPrompt).user(question).call().chatClientResponse();
 
         List<Document> used = (List<Document>) response.context()
                 .getOrDefault(RetrievalAugmentationAdvisor.DOCUMENT_CONTEXT, List.of());

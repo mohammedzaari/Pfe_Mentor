@@ -33,6 +33,7 @@ public class IndexationConfig {
         return (chunks, source) -> chunks.stream()
                 .map(c -> c.mutate()
                         .metadata("source", source)
+                        .metadata("status", "ACTIVE")
                         .metadata("ingested_at", Instant.now().toString())
                         .build())
                 .toList();

@@ -9,7 +9,7 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * Étape GENERATION : assemble le pipeline (retrieval + augmentation) dans un ChatClient
- * adossé au modèle Ollama (mistral). Dépend uniquement d'abstractions.
+ * adossé au modèle de chat Gemini (CHAT_MODEL). Dépend uniquement d'abstractions.
  */
 @Configuration
 public class GenerationConfig {
